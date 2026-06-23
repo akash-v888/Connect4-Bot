@@ -68,6 +68,7 @@ export function Board() {
             const cell = displayBoard[row][col];
             const isWin = winSet.has(`${row},${col}`);
             const isGhost = hoverCol === col && row === ghostRow && cell === 0 && canDrop(col as Column);
+            const isHoveredCol = hoverCol === col && !isReviewing && canDrop(col as Column);
             let discClass = 'disc';
             if (cell === 1) discClass += isWin ? ' p1 win' : ' p1';
             else if (cell === 2) discClass += isWin ? ' p2 win' : ' p2';
@@ -77,7 +78,7 @@ export function Board() {
             return (
               <div
                 key={`${row}-${col}`}
-                className="cell"
+                className={`cell${isHoveredCol ? ' col-hover' : ''}`}
                 onMouseEnter={() => onEnter(col)}
                 onMouseLeave={onLeave}
                 onClick={() => onClick(col as Column)}

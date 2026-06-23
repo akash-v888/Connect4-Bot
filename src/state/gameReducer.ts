@@ -9,6 +9,7 @@ export type GameAction =
   | { type: 'SET_MODE'; mode: GameMode }
   | { type: 'SET_DIFFICULTY'; difficulty: Difficulty }
   | { type: 'SET_BOT_PLAYER'; player: Player }
+  | { type: 'SET_BOT_PLAYER_RANDOM' }
   | { type: 'TOGGLE_ANALYSIS' }
   | { type: 'SAVE_GAME' }
   | { type: 'SAVE_AND_REVIEW' }
@@ -29,6 +30,7 @@ export const initialState: GameState = {
   mode: 'hvh',
   difficulty: 4,
   botPlayer: 2,
+  botPlayerRandom: false,
   analysisEnabled: false,
   analysis: null,
   savedGame: null,
@@ -63,12 +65,16 @@ function processMove(state: GameState, column: Column): GameState {
 export function gameReducer(state: GameState, action: GameAction): GameState {
   switch (action.type) {
     case 'NEW_GAME': {
-      const botFirst = state.mode === 'hvb' && state.botPlayer === 1;
+      const newBotPlayer: Player = state.botPlayerRandom
+        ? (Math.random() < 0.5 ? 1 : 2)
+        : state.botPlayer;
+      const botFirst = state.mode === 'hvb' && newBotPlayer === 1;
       return {
         ...initialState,
         mode: state.mode,
         difficulty: state.difficulty,
-        botPlayer: state.botPlayer,
+        botPlayer: newBotPlayer,
+        botPlayerRandom: state.botPlayerRandom,
         analysisEnabled: state.analysisEnabled,
         savedGame: state.savedGame,
         phase: botFirst ? 'bot_thinking' : 'playing',
@@ -85,12 +91,44 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
     }
     case 'ANALYSIS_COMPLETE':
       return { ...state, analysis: action.result };
-    case 'SET_MODE':
-      return { ...initialState, mode: action.mode, difficulty: state.difficulty, savedGame: state.savedGame };
+    case 'SET_MODE': {
+      const botFirst = action.mode === 'hvb' && state.botPlayer === 1;
+      return {
+        ...initialState,
+        mode: action.mode,
+        difficulty: state.difficulty,
+        botPlayer: state.botPlayer,
+        botPlayerRandom: state.botPlayerRandom,
+        savedGame: state.savedGame,
+        phase: botFirst ? 'bot_thinking' : 'playing',
+      };
+    }
     case 'SET_DIFFICULTY':
       return { ...state, difficulty: action.difficulty };
-    case 'SET_BOT_PLAYER':
-      return { ...state, botPlayer: action.player };
+    case 'SET_BOT_PLAYER': {
+      // On a fresh game (no moves yet), also update phase to reflect new assignment
+      if (state.mode === 'hvb' && state.moves.length === 0) {
+        return {
+          ...state,
+          botPlayer: action.player,
+          botPlayerRandom: false,
+          phase: action.player === 1 ? 'bot_thinking' : 'playing',
+        };
+      }
+      return { ...state, botPlayer: action.player, botPlayerRandom: false };
+    }
+    case 'SET_BOT_PLAYER_RANDOM': {
+      const rnd: Player = Math.random() < 0.5 ? 1 : 2;
+      if (state.mode === 'hvb' && state.moves.length === 0) {
+        return {
+          ...state,
+          botPlayer: rnd,
+          botPlayerRandom: true,
+          phase: rnd === 1 ? 'bot_thinking' : 'playing',
+        };
+      }
+      return { ...state, botPlayer: rnd, botPlayerRandom: true };
+    }
     case 'TOGGLE_ANALYSIS':
       return { ...state, analysisEnabled: !state.analysisEnabled, analysis: null };
     case 'SAVE_GAME': {

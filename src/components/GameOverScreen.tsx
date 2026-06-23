@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import type { Player, GameMode } from '../types';
 
 interface PlayerInfo {
@@ -19,6 +20,15 @@ export function GameOverScreen({ winner, p1, p2, mode, onNewGame, onReview }: Pr
   const isDraw = winner === 'draw';
   const winnerName = winner === 1 ? p1.name : winner === 2 ? p2.name : null;
   const showRatings = mode === 'hvh';
+
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Enter') onNewGame();
+      else if (e.key === 'r' || e.key === 'R') onReview();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [onNewGame, onReview]);
 
   return (
     <div className="game-over-overlay" onClick={e => e.target === e.currentTarget && onNewGame()}>
@@ -59,8 +69,12 @@ export function GameOverScreen({ winner, p1, p2, mode, onNewGame, onReview }: Pr
         )}
 
         <div className="game-over-actions">
-          <button className="btn btn-primary" onClick={onNewGame}>New Game</button>
-          <button className="btn btn-secondary" onClick={onReview}>Review Game</button>
+          <button className="btn btn-primary" onClick={onNewGame}>
+            New Game <span className="kbd">↵</span>
+          </button>
+          <button className="btn btn-secondary" onClick={onReview}>
+            Review <span className="kbd">R</span>
+          </button>
         </div>
       </div>
     </div>

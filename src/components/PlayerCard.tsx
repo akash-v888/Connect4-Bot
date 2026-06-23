@@ -8,11 +8,13 @@ interface Props {
   player: 1 | 2;
   isActive: boolean;
   isBot?: boolean;
+  isThinking?: boolean;
   botLabel?: string;
+  showRating?: boolean;
   onNameChange: (name: string) => void;
 }
 
-export function PlayerCard({ name, rating, gamesPlayed, delta, player, isActive, isBot, botLabel, onNameChange }: Props) {
+export function PlayerCard({ name, rating, gamesPlayed, delta, player, isActive, isBot, isThinking, botLabel, showRating = true, onNameChange }: Props) {
   const [editing, setEditing] = useState(false);
   const [editValue, setEditValue] = useState(name);
 
@@ -28,7 +30,14 @@ export function PlayerCard({ name, rating, gamesPlayed, delta, player, isActive,
       <span className={`player-card-dot p${player}-dot`} />
 
       {isBot ? (
-        <span className="player-name bot-name">{botLabel ?? 'Bot'}</span>
+        <span className="player-name bot-name">
+          {botLabel ?? 'Bot'}
+          {isThinking && (
+            <span className="thinking-dots">
+              <span /><span /><span />
+            </span>
+          )}
+        </span>
       ) : editing ? (
         <input
           className="player-name-input"
@@ -48,7 +57,7 @@ export function PlayerCard({ name, rating, gamesPlayed, delta, player, isActive,
         </span>
       )}
 
-      {!isBot && (
+      {!isBot && showRating && (
         <span className="player-rating-group">
           <span className="player-rating">{rating}</span>
           {gamesPlayed > 0 && <span className="player-games">{gamesPlayed}g</span>}

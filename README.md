@@ -1,3 +1,10 @@
+<!--
+portfolio-project
+title: Connect 4 Analysis Board
+description: A chess.com-style Connect 4 app with a minimax AI bot, evaluation bar, best-moves panel, and move-by-move game review.
+tech: TypeScript, React, Vite, Web Workers
+image: https://raw.githubusercontent.com/akash-v888/Connect4-Bot/main/screenshot.png
+-->
 # Connect 4 Analysis Board
 
 A chess.com-style Connect 4 analysis board built with React + TypeScript + Vite.

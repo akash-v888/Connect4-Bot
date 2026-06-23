@@ -17,6 +17,8 @@ export interface WorkerResponse {
   topMoves: { column: Column; score: number; rank: 1 | 2 | 3 }[];
   evaluation: number;
   bestColumn: Column | -1;
+  depth: number;      // which depth level produced this result
+  isFinal?: boolean;  // true on the last depth (or terminal fast-path)
 }
 
 // ─── Opening Book ─────────────────────────────────────────────────────────────
@@ -117,16 +119,17 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const { id, board, currentPlayer, moveSequence } = e.data;
   const requestedDepth = e.data.depth;
 
+  // Terminal fast-paths — single response, isFinal: true
   if (hasWin(board, 1)) {
-    self.postMessage({ id, topMoves: [], evaluation: 1, bestColumn: -1 } as WorkerResponse);
+    self.postMessage({ id, topMoves: [], evaluation: 1, bestColumn: -1, depth: 0, isFinal: true } as WorkerResponse);
     return;
   }
   if (hasWin(board, 2)) {
-    self.postMessage({ id, topMoves: [], evaluation: -1, bestColumn: -1 } as WorkerResponse);
+    self.postMessage({ id, topMoves: [], evaluation: -1, bestColumn: -1, depth: 0, isFinal: true } as WorkerResponse);
     return;
   }
   if (isDraw(board)) {
-    self.postMessage({ id, topMoves: [], evaluation: 0, bestColumn: -1 } as WorkerResponse);
+    self.postMessage({ id, topMoves: [], evaluation: 0, bestColumn: -1, depth: 0, isFinal: true } as WorkerResponse);
     return;
   }
 
@@ -136,33 +139,58 @@ self.onmessage = (e: MessageEvent<WorkerRequest>) => {
   const moveKey = moveSequence.join(',');
   const bookColumn = OPENING_BOOK[moveKey] as Column | undefined;
 
-  // ── Apply dynamic endgame depth ("brute force endings") ──────────────────
-  const depth = effectiveDepth(board, requestedDepth);
-  const moves = getTopMoves(board, currentPlayer, depth, token);
+  // ── Compute effective max depth (dynamic endgame brute-force) ────────────
+  const maxDepth = effectiveDepth(board, requestedDepth);
 
-  // When a forced win exists, only surface the winning move(s)
+  // ── Iterative deepening loop ─────────────────────────────────────────────
+  //
+  // Search at depths 1, 2, …, maxDepth and post a WorkerResponse after each.
+  // The TT persists within this worker instance, so shallower searches prime
+  // the cache for deeper ones — this is the key iterative-deepening benefit.
+  //
+  // The analysis hook dispatches ANALYSIS_COMPLETE on every response, giving
+  // the UI progressive depth updates. The bot hook (useBotMove) ignores all
+  // responses where isFinal !== true, so it only acts on the deepest result.
+
   const WIN_THRESHOLD = 9000;
-  const bestIsForcedWin =
-    (currentPlayer === 1 && (moves[0]?.score ?? 0) >= WIN_THRESHOLD) ||
-    (currentPlayer === 2 && (moves[0]?.score ?? 0) <= -WIN_THRESHOLD);
-  const relevantMoves = bestIsForcedWin
-    ? moves.filter(m => currentPlayer === 1 ? m.score >= WIN_THRESHOLD : m.score <= -WIN_THRESHOLD)
-    : moves;
 
-  const top3 = relevantMoves.slice(0, 3).map((m, i) => ({
-    ...m,
-    rank: (i + 1) as 1 | 2 | 3,
-  }));
+  for (let d = 1; d <= maxDepth; d++) {
+    if (token.cancelled) return;
 
-  // Evaluation from player 1's perspective, using minimax look-ahead score
-  const rawEval = moves[0]?.score ?? staticEval(board);
-  const evaluation = normalizeEval(rawEval);
+    const moves = getTopMoves(board, currentPlayer, d, token);
 
-  // Opening book overrides best column when available (guaranteed optimal, instant)
-  const bestColumn: Column | -1 =
-    bookColumn !== undefined && getValidColumns(board).includes(bookColumn)
-      ? bookColumn
-      : moves[0]?.column ?? -1;
+    if (token.cancelled) return; // cancelled mid-search; discard partial result
 
-  self.postMessage({ id, topMoves: top3, evaluation, bestColumn } as WorkerResponse);
+    // When a forced win exists, only surface the winning move(s)
+    const bestIsForcedWin =
+      (currentPlayer === 1 && (moves[0]?.score ?? 0) >= WIN_THRESHOLD) ||
+      (currentPlayer === 2 && (moves[0]?.score ?? 0) <= -WIN_THRESHOLD);
+    const relevantMoves = bestIsForcedWin
+      ? moves.filter(m => currentPlayer === 1 ? m.score >= WIN_THRESHOLD : m.score <= -WIN_THRESHOLD)
+      : moves;
+
+    const top3 = relevantMoves.slice(0, 3).map((m, i) => ({
+      ...m,
+      rank: (i + 1) as 1 | 2 | 3,
+    }));
+
+    // Evaluation from player 1's perspective, using minimax look-ahead score
+    const rawEval = moves[0]?.score ?? staticEval(board);
+    const evaluation = normalizeEval(rawEval);
+
+    // Opening book overrides best column when available (guaranteed optimal, instant)
+    const bestColumn: Column | -1 =
+      bookColumn !== undefined && getValidColumns(board).includes(bookColumn)
+        ? bookColumn
+        : moves[0]?.column ?? -1;
+
+    self.postMessage({
+      id,
+      topMoves: top3,
+      evaluation,
+      bestColumn,
+      depth: d,
+      isFinal: d === maxDepth,
+    } as WorkerResponse);
+  }
 };

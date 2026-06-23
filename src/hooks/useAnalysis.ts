@@ -4,7 +4,7 @@ import type { Player } from '../types';
 import { useGameContext } from '../state/GameContext';
 import { createBoard, dropDisc } from '../engine/connect4';
 
-const ANALYSIS_DEPTH = 5;
+const ANALYSIS_MAX_DEPTH = 21;
 
 export function useAnalysis() {
   const { state, dispatch } = useGameContext();
@@ -15,7 +15,16 @@ export function useAnalysis() {
     const w = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (e: MessageEvent<WorkerResponse>) => {
       if (e.data.id !== reqIdRef.current) return;
-      dispatch({ type: 'ANALYSIS_COMPLETE', result: { topMoves: e.data.topMoves, evaluation: e.data.evaluation } });
+      // Dispatch on every depth — progressive updates; stale requests filtered by reqIdRef
+      dispatch({
+        type: 'ANALYSIS_COMPLETE',
+        result: {
+          topMoves: e.data.topMoves,
+          evaluation: e.data.evaluation,
+          depth: e.data.depth,
+          isFinal: e.data.isFinal,
+        },
+      });
     };
     workerRef.current = w;
     return () => w.terminate();
@@ -35,7 +44,7 @@ export function useAnalysis() {
       const currentPlayer: Player = state.reviewIndex % 2 === 0 ? 1 : 2;
       const id = ++reqIdRef.current;
       const req: WorkerRequest = {
-        id, board, currentPlayer, depth: ANALYSIS_DEPTH,
+        id, board, currentPlayer, depth: ANALYSIS_MAX_DEPTH,
         moveSequence: movesSlice.map(m => m.column),
       };
       workerRef.current.postMessage(req);
@@ -50,7 +59,7 @@ export function useAnalysis() {
       id,
       board: state.board,
       currentPlayer: state.currentPlayer,
-      depth: ANALYSIS_DEPTH,
+      depth: ANALYSIS_MAX_DEPTH,
       moveSequence: state.moves.map(m => m.column),
     };
     workerRef.current.postMessage(req);

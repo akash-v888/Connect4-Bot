@@ -33,6 +33,20 @@ function GameApp() {
     applyResultRef.current(state.winner);
   }, [state.phase, state.winner, state.mode, state.moves]);
 
+  // Keyboard shortcuts for review navigation
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (!isReviewing) return;
+      if (e.key === 'ArrowLeft') dispatch({ type: 'REVIEW_PREV' });
+      else if (e.key === 'ArrowRight') dispatch({ type: 'REVIEW_NEXT' });
+      else if (e.key === 'Home') { e.preventDefault(); dispatch({ type: 'REVIEW_FIRST' }); }
+      else if (e.key === 'End') { e.preventDefault(); dispatch({ type: 'REVIEW_LAST' }); }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [isReviewing, dispatch]);
+
   const pName = (p: 1 | 2) => ratings[`p${p}` as 'p1' | 'p2'].name;
   const diffLabel = DIFFICULTY_LABELS[state.difficulty] ?? 'Medium';
 
@@ -51,6 +65,11 @@ function GameApp() {
   const evalLoading = !state.analysis && state.phase !== 'game_over' && showEval;
   const statusPlayer = state.phase === 'game_over' && typeof state.winner === 'number' ? state.winner : state.currentPlayer;
   const showGameOver = state.phase === 'game_over' && state.winner !== null && !isReviewing;
+
+  const botIsThinking = state.mode === 'hvb' && (
+    state.phase === 'bot_thinking' ||
+    (state.phase === 'playing' && state.currentPlayer === state.botPlayer)
+  );
 
   return (
     <div className="app">
@@ -82,7 +101,9 @@ function GameApp() {
             delta={delta?.p2 ?? null}
             isActive={!isReviewing && state.currentPlayer === 2 && state.phase === 'playing'}
             isBot={state.mode === 'hvb' && state.botPlayer === 2}
+            isThinking={state.botPlayer === 2 && botIsThinking}
             botLabel={`Bot (${diffLabel})`}
+            showRating={state.mode === 'hvh'}
             onNameChange={name => setName(2, name)}
           />
 
@@ -101,13 +122,15 @@ function GameApp() {
             delta={delta?.p1 ?? null}
             isActive={!isReviewing && state.currentPlayer === 1 && state.phase === 'playing'}
             isBot={state.mode === 'hvb' && state.botPlayer === 1}
+            isThinking={state.botPlayer === 1 && botIsThinking}
             botLabel={`Bot (${diffLabel})`}
+            showRating={state.mode === 'hvh'}
             onNameChange={name => setName(1, name)}
           />
         </section>
 
         <aside className="right-sidebar">
-          {showEval && <BestMovesPanel />}
+          <BestMovesPanel />
           <MoveHistory />
           <GameControls />
         </aside>

@@ -34,11 +34,12 @@ export function MoveHistory() {
 
       {isReviewing && (
         <div className="review-nav">
-          <button onClick={() => dispatch({ type: 'REVIEW_FIRST' })} title="First">⏮</button>
-          <button onClick={() => dispatch({ type: 'REVIEW_PREV' })} title="Previous">◀</button>
+          <button onClick={() => dispatch({ type: 'REVIEW_FIRST' })} title="First (Home)">⏮</button>
+          <button onClick={() => dispatch({ type: 'REVIEW_PREV' })} title="Previous (←)">◀</button>
           <span className="review-step">{state.reviewIndex ?? 0} / {state.savedGame?.moves.length ?? 0}</span>
-          <button onClick={() => dispatch({ type: 'REVIEW_NEXT' })} title="Next">▶</button>
-          <button onClick={() => dispatch({ type: 'REVIEW_LAST' })} title="Last">⏭</button>
+          <button onClick={() => dispatch({ type: 'REVIEW_NEXT' })} title="Next (→)">▶</button>
+          <button onClick={() => dispatch({ type: 'REVIEW_LAST' })} title="Last (End)">⏭</button>
+          <span className="review-hint">← →</span>
         </div>
       )}
     </div>

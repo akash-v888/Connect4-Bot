@@ -15,6 +15,8 @@ export interface TopMove {
 export interface AnalysisResult {
   topMoves: TopMove[];
   evaluation: number; // -1..1, positive = player 1 winning
+  depth: number;      // search depth that produced this result
+  isFinal?: boolean;  // true when this is the deepest depth (search complete)
 }
 
 export interface MoveRecord {
@@ -43,6 +45,7 @@ export interface GameState {
   mode: GameMode;
   difficulty: Difficulty;
   botPlayer: Player;
+  botPlayerRandom: boolean;
   analysisEnabled: boolean;
   analysis: AnalysisResult | null;
   savedGame: SavedGame | null;

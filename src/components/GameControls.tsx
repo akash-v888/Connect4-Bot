@@ -11,6 +11,9 @@ const DIFFICULTIES: { label: string; value: Difficulty }[] = [
 export function GameControls() {
   const { state, dispatch, isReviewing } = useGame();
   const gameActive = state.phase === 'playing' || state.phase === 'bot_thinking';
+  // Lock color selection only once a move has been played — phase alone isn't enough
+  // because bot-goes-first means phase='bot_thinking' with 0 moves (still pre-game).
+  const colorLocked = state.moves.length > 0;
 
   return (
     <div className="panel controls-panel">
@@ -26,7 +29,7 @@ export function GameControls() {
           <button
             className={`btn btn-sm${state.mode === 'hvh' ? ' active' : ''}`}
             onClick={() => dispatch({ type: 'SET_MODE', mode: 'hvh' })}
-          >HvH</button>
+          >2 Players</button>
           <button
             className={`btn btn-sm${state.mode === 'hvb' ? ' active' : ''}`}
             onClick={() => dispatch({ type: 'SET_MODE', mode: 'hvb' })}
@@ -55,29 +58,35 @@ export function GameControls() {
             <div className="control-label">You play as</div>
             <div className="btn-group">
               <button
-                className={`btn btn-sm${state.botPlayer === 2 ? ' active' : ''}`}
+                className={`btn btn-sm${!state.botPlayerRandom && state.botPlayer === 2 ? ' active' : ''}`}
                 onClick={() => dispatch({ type: 'SET_BOT_PLAYER', player: 2 })}
-                disabled={gameActive}
-              ><span className="dot p1-dot" /> Red (1st)</button>
+                disabled={colorLocked}
+              ><span className="dot p1-dot" /> Red</button>
               <button
-                className={`btn btn-sm${state.botPlayer === 1 ? ' active' : ''}`}
+                className={`btn btn-sm${!state.botPlayerRandom && state.botPlayer === 1 ? ' active' : ''}`}
                 onClick={() => dispatch({ type: 'SET_BOT_PLAYER', player: 1 })}
-                disabled={gameActive}
-              ><span className="dot p2-dot" /> Yellow (2nd)</button>
+                disabled={colorLocked}
+              ><span className="dot p2-dot" /> Yellow</button>
+              <button
+                className={`btn btn-sm${state.botPlayerRandom ? ' active' : ''}`}
+                onClick={() => dispatch({ type: 'SET_BOT_PLAYER_RANDOM' })}
+                disabled={colorLocked}
+              >Random</button>
             </div>
           </div>
         </>
       )}
 
       <div className="control-section">
-        <label className="toggle-row">
-          <input
-            type="checkbox"
-            checked={state.analysisEnabled}
-            onChange={() => dispatch({ type: 'TOGGLE_ANALYSIS' })}
-          />
+        <div
+          className="toggle-row"
+          onClick={() => dispatch({ type: 'TOGGLE_ANALYSIS' })}
+        >
           <span>Show Analysis</span>
-        </label>
+          <div className={`toggle-track${state.analysisEnabled ? ' on' : ''}`}>
+            <div className="toggle-thumb" />
+          </div>
+        </div>
       </div>
 
       {state.phase === 'game_over' && !isReviewing && (

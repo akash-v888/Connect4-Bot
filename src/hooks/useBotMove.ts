@@ -11,6 +11,7 @@ export function useBotMove() {
     const w = new Worker(new URL('../engine/worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = (e: MessageEvent<WorkerResponse>) => {
       if (e.data.id !== reqIdRef.current) return;
+      if (!e.data.isFinal) return; // wait for the deepest-depth result
       if (e.data.bestColumn === -1) return;
       setTimeout(() => {
         dispatch({ type: 'BOT_MOVE', column: e.data.bestColumn as import('../types').Column });
